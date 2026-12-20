@@ -14,8 +14,7 @@ export function Platform({name}:{name:string}){
  return <span className="platform">{icon}{name}</span>
 }
 export function Avatar({id,name}:{id:string,name:string}){
- const i=id.startsWith('sample-')?Number(id.slice(-1)):Array.from(name).reduce((n,c)=>c.charCodeAt(0)+n,0)%6
+ const i=Array.from(name).reduce((n,c)=>c.charCodeAt(0)+n,0)%6
  const [bg,fg]=[['#e4eeff','#2863db'],['#ffe8dd','#ad4a24'],['#daf5eb','#01835f'],['#f2e4ff','#783bc7'],['#ffebf1','#bc4276'],['#fff0d7','#9a5d0c']][i%6]
- const mark=id==='sample-0'?<path d="M4 25V7l6-3v17zm8-5V4l8 8v16zm10 8V10l6-4v18z"/>:id==='sample-2'?<path d="m2 9 14-7 14 7-14 7zM2 15l4-2 10 5 10-5 4 2-14 7zm0 6 4-2 10 5 10-5 4 2-14 7z"/>:id==='sample-4'?<g>{[0,60,120,180,240,300].map(a=><ellipse key={a} cx="16" cy="9" rx="4" ry="7" transform={'rotate('+a+' 16 16)'}/>)}</g>:null
- return <span className="avatar" style={{background:bg,color:fg}}>{mark?<svg width="28" height="28" viewBox="0 0 32 32" fill="currentColor">{mark}</svg>:name.replace(/[^\p{L}\d ]/gu,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?'}</span>
+ return <span className="avatar" style={{background:bg,color:fg}}>{name.replace(/[^\p{L}\d ]/gu,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?'}</span>
 }

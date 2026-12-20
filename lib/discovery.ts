@@ -109,3 +109,11 @@ export function originalRequest(lead:Pick<Lead,'link'|'platform'|'location'|'exa
  const label=lead.platform==='Freelancer'?'View project':lead.platform==='Stack Exchange'?'View question':comment?'View comment':'View post'
  return {href:url.href,label}
 }
+
+// Legacy bookmarks may contain demonstration rows from earlier versions.
+export function isSearchMatch(row:Lead):boolean{
+ return !!row && typeof row.id==='string' && !!row.id && !row.id.startsWith('sample-') &&
+  typeof row.name==='string' && typeof row.need==='string' && typeof row.detail==='string' &&
+  typeof row.topic==='string' && Number.isFinite(row.date) && row.date>0 &&
+  typeof row.product==='string' && !!publicUrl(row.product) && !!originalRequest(row)
+}

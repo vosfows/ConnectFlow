@@ -201,3 +201,9 @@ test('dashboard uses rolling date limits and caps storage at the 300 newest matc
   assert.deepEqual(recent([{date:edge},{date:edge+1},{date:now+1}],now,days),[{date:edge+1}])
  }
 })
+
+import {isSearchMatch} from '../lib/discovery.ts'
+test('only source-backed search results survive reload, including saved clients',()=>{
+ const entry={id:'hn-123',platform:'Hacker News',link:'https://news.ycombinator.com/item?id=123',product:'https://company.org',topic:'inventory',date:Date.now(),name:'Buyer',need:'We need an inventory app',detail:''}
+ assert.deepEqual([entry,{...entry,example:true},{...entry,id:'sample-1'},{...entry,link:''},{...entry,link:'https://unrelated.org/listing'},{...entry,product:'https://inventory.example'},null].filter(isSearchMatch),[entry])
+})

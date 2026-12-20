@@ -1,5 +1,5 @@
 import {useState,useEffect} from 'react'
-import {Info,UsersRound,Target,ChartNoAxesColumn,Layers,CalendarDays,ChevronDown,Search} from 'lucide-react'
+import {Info,UsersRound,Target,ChartNoAxesColumn,Layers,CalendarDays,ChevronDown} from 'lucide-react'
 import {day,type Lead} from '../lib/discovery'
 import {rate} from '../lib/scoring'
 
@@ -66,7 +66,7 @@ function summarize(rows:Lead[],now:number){
 }
 const labels=['Total matches','High intent','Avg. AI score','Platforms']
 const tips=['Unique requests posted in the selected period, excluding expired bids.','Matches scoring at least 75 out of 100. Select a score to see why.','Mean AI match score out of 100. Scores estimate fit and buying intent, not sales.','Distinct sources with matching requests in this period.']
-export function Overview({rows,now,range,setRange,demo,filter,search}:{rows:Lead[],now:number,range:number,setRange:(n:number)=>void,demo:boolean,filter:(s:string)=>void,search:()=>void}){
+export function Overview({rows,now,range,setRange,filter}:{rows:Lead[],now:number,range:number,setRange:(n:number)=>void,filter:(s:string)=>void}){
  const [hover,setHover]=useState<number|null>(null)
  const summary=summarize(rows,now)
  const points=Array.from({length:range},(_,i)=>{
@@ -78,16 +78,16 @@ export function Overview({rows,now,range,setRange,demo,filter,search}:{rows:Lead
  const active=hover==null?null:points[hover]
  let offset=0
  return <>
- <div className="dashTitle"><div><div className="titleline"><h1>Dashboard</h1>{demo&&<button className="demoBadge" data-tip="These are fictional examples. Start a search to see your own results." onClick={search}>Sample data <Info size={13}/></button>}</div><p>Track client matches and buying intent across platforms.</p></div>
+ <div className="dashTitle"><div><div className="titleline"><h1>Dashboard</h1></div><p>Track client matches and buying intent across platforms.</p></div>
  <label className="filter period"><CalendarDays size={17}/><select aria-label="Dashboard period" value={range} onChange={e=>{setHover(null);setRange(+e.target.value)}}>{[7,14,30].map(n=><option value={n} key={n}>Last {n} days</option>)}</select><ChevronDown size={16}/></label></div>
  <div className="stats">{labels.map((name,i)=>{
   const Icon=[UsersRound,Target,ChartNoAxesColumn,Layers][i],color=palette[i],v=points.map(p=>p.data[i])
   return <section className="panel stat" key={name}>
    <div className="statname"><span style={{color,backgroundColor:color+'14'}}><Icon size={19}/></span>{name}<Hint text={tips[i]}/></div>
-   <div className="statnum"><b>{i===2&&!rows.length?'–':summary[i]}{i===2&&<em>/100</em>}</b><div className="spark"><Line values={v} max={Math.max(...v)} color={color} id={'mini'+i}/></div></div>
+   <div className="statnum"><b>{i===2&&!rows.length?'–':summary[i]}{i===2&&<em>/100</em>}</b>{rows.length>0&&<div className="spark"><Line values={v} max={Math.max(...v)} color={color} id={'mini'+i}/></div>}</div>
   </section>
  })}</div>
- <div className="charts">
+ {rows.length>0&&<div className="charts">
  <section className="panel activity"><div className="paneltitle"><h2>Match activity</h2><Hint text="Counts by post date in rolling 24-hour intervals. Hover or focus a day for its totals."/></div>
  <div className="chartbody"><div className="chartkey"><span><i/>All matches</span><span><i/>High intent</span></div>
  <div className="plot" onPointerLeave={()=>setHover(null)} onBlur={()=>setHover(null)} onKeyDown={e=>{if(e.key==='Escape')setHover(null)}}>
@@ -99,14 +99,14 @@ export function Overview({rows,now,range,setRange,demo,filter,search}:{rows:Lead
   <button type="button" className="hitday" aria-label={p.date+', '+p.data[0]+' matches, '+p.data[1]+' high intent'} style={{left:Math.max(0,x-half)+'%',width:(i===0||i===range-1?half:half*2)+'%'}} onPointerEnter={()=>setHover(i)} onFocus={()=>setHover(i)} onClick={()=>setHover(i)}/></div>
  })}
  {active&&hover!==null&&<div className="crosshair" style={{left:hover*100/(range-1)+'%'}}><div className={hover>range/2-1?'leftpop':''}><b>{active.date}</b><span>All matches <b>{active.data[0]}</b></span><span>High intent <b>{active.data[1]}</b></span></div>{[0,1].map(i=><i key={i} style={{top:100-active.data[i]/max*96+'%',background:palette[i]}}/>)}</div>}
- {!rows.length&&<button className="chartEmpty secondary" onClick={search}><Search size={16}/>Find clients</button>}
+
  </div></div></section>
  <section className="panel sourcesPanel"><div className="paneltitle"><h2>Matches by platform</h2><Hint text="Select a platform to view its matches. Business directory listings are counted separately."/></div>
  <div className="sourceBody"><div className="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="51" stroke="#f1f4f9"/>{counts.map(({name,n},i)=>{
   const pct=100*n/rows.length,at=offset;offset+=pct
   return <circle key={name} cx="60" cy="60" r="51" pathLength="100" strokeDasharray={(counts.length===1?100:Math.max(.1,pct-.55))+' 100'} strokeDashoffset={-at} stroke={palette[i]} onClick={()=>filter(name)}/>
  })}</svg><strong>{rows.length}</strong><span>Matches</span></div>
- <div className="sourceList">{counts.map(({name,n},i)=><button key={name} onClick={()=>filter(name)} data-tip={'View '+name+' matches · '+Math.round(n*100/rows.length)+'%'}><i style={{background:palette[i]}}/><span>{name}</span><b>{n}</b></button>)}{!rows.length&&<small>No matches in this period</small>}</div></div>
- </section></div>
+ <div className="sourceList">{counts.map(({name,n},i)=><button key={name} onClick={()=>filter(name)} data-tip={'View '+name+' matches · '+Math.round(n*100/rows.length)+'%'}><i style={{background:palette[i]}}/><span>{name}</span><b>{n}</b></button>)}</div></div>
+ </section></div>}
  </>
 }

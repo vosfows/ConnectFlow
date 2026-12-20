@@ -98,13 +98,9 @@ h3{font-size:1.1rem;line-height:1.4;letter-spacing:-.28px;margin-top:23px;overfl
 body:has(dialog[open]){overflow:hidden}
 dialog{border:0;border-radius:20px;padding:0;width:min(545px,93vw);max-height:90dvh;box-shadow:0 20px 75px #24145138;color:inherit}
 dialog::backdrop{background:#18133762;backdrop-filter:blur(3px)}
-.dialogbody{padding:32px}
-.close{position:absolute;right:18px;top:18px}
-dialog .client{padding-right:30px}
-dialog .client>div{min-width:0}
 dialog h2{overflow-wrap:anywhere;font-size:1.4rem}
 .subline{margin-top:19px;justify-content:space-between}
-.excerpt{max-height:170px;overflow:auto}
+.excerpt{overflow-wrap:anywhere}
 .notice{padding:12px 15px;border-radius:10px;background:#f2edff;font-size:.93rem}
 .label{display:block;font-weight:600;margin:24px 0 8px}
 textarea{resize:vertical;display:block;width:100%;border:1px solid #dedcec;border-radius:10px;padding:12px;margin-bottom:16px;line-height:1.46}
@@ -291,7 +287,7 @@ main.container{width:100%;max-width:1550px;margin:auto;padding:28px var(--space)
 .titleline{gap:12px}
 h1,.sectionhead h1,.hero h1,.tablewrap h2{font-size:1.65rem;line-height:1.25;letter-spacing:-.85px;font-weight:650}
 .dashTitle p,.hero p{margin:5px 0 0;font-size:.925rem;color:var(--muted);line-height:1.48;max-width:100%}
-.demoBadge,.tag{background:#fff6e2;color:#975b00;border-radius:6px;font-size:.79rem;font-weight:550;padding:5px 8px;gap:5px}
+.tag{background:#fff6e2;color:#975b00;border-radius:6px;font-size:.79rem;font-weight:550;padding:5px 8px;gap:5px}
 .period{height:38px}.period select{min-width:156px}
 .panel,.box,.more,.hero{background:white;border:1px solid var(--line);box-shadow:0 2px 4px #17295204,0 1px 1px #17295203;border-radius:13px;min-width:0}
 .stats,.charts{display:grid;gap:var(--gap);margin-bottom:var(--gap);grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -438,3 +434,64 @@ h1,.sectionhead h1,.hero h1,.tablewrap h2{font-size:1.65rem;line-height:1.25;let
 @media(max-width:540px){.crosshair>div{width:120px;font-size:.77rem;padding:7px}}
 
 @media(min-width:771px) and (max-width:960px){.headings span:nth-child(5){visibility:visible}.row .view svg{color:var(--purple)}}
+
+/* Search-only dashboard */
+.startTitle,.modalHead,.modalActions{display:flex;align-items:center;gap:13px}
+.startTitle h2,.recentTitle h1{font-size:1.18rem;letter-spacing:-.45px}
+.startTitle p{margin:3px 0 0}
+.recentTitle{margin:24px 0 13px}
+.tag{background:#ebf3ff;color:#155fc5}
+.extras button:first-child{color:#46546a}
+.modalIcon{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:#ecf4ff;color:#1466ea}
+.modalIcon .avatar{width:100%;height:100%}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(590px,calc(100vw - 32px));max-width:none;max-height:min(830px,90dvh);overflow:hidden;border-radius:16px;box-shadow:0 24px 90px #0e193342,0 0 0 1px #18223612}
+dialog::backdrop{background:#101d35a1;backdrop-filter:blur(4px)}
+.modalHead,.modalActions{background:#fff;padding:18px 24px;position:relative;z-index:1;min-width:0}
+.modalHead{border-bottom:1px solid var(--line)}
+.modalTitle{min-width:0}
+.modalTitle h2,.modalTitle small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.modalTitle h2{font-size:1.16rem;letter-spacing:-.45px;font-weight:650;line-height:1.32}
+.modalTitle small{margin-top:2px;font-size:.87rem}
+.modalHead button{margin-left:auto;flex:none;background:#f3f6fa;color:#53617a}
+.modalHead button:hover{background:#e6efff;color:var(--purple)}
+.dialogbody{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:23px 24px;scroll-padding-block:18px;scrollbar-width:thin;scrollbar-color:#bbc7d8 transparent}
+.dialogbody:focus-visible{outline:2px solid #a7caff;outline-offset:-3px}
+.dialogbody p{font-size:.94rem;color:#4b596e;line-height:1.59}
+.dialogbody h3{font-size:1.02rem;font-weight:620}
+.dialogbody>:first-child,.dialogbody form>h3:first-child,.guide>h3:first-child{margin-top:0}
+.dialogbody>:last-child,.guide>:last-child,.dialogbody form>:last-child{margin-bottom:0}
+.dialogbody .label{font-size:.9rem;margin-top:17px}
+.dialogbody .label input,.dialogbody textarea{border:1px solid #d9e1eb;border-radius:8px;box-shadow:0 1px 3px #14254808;font-size:1rem;line-height:1.45;color:#202e45}
+.dialogbody textarea{field-sizing:content;min-height:130px;margin-bottom:9px}
+.dialogbody input:focus,.dialogbody textarea:focus{border-color:#488ef8;outline:none;box-shadow:0 0 0 3px #1875ff17}
+.dialogbody .connectDetail{margin:15px 0;padding:15px;border-radius:10px;background:#f9fbfd}
+.connectDetail summary{color:#344259}
+.connectDetail[open]{background:white;border-color:#cbd9ef}
+.connectDetail[open] summary{color:var(--purple)}
+.dialogbody small{line-height:1.45}
+.dialogbody .notice{background:#fff7e5;color:#875506}
+.dialogbody .metric meter::-webkit-meter-optimum-value{background:#2877ee}
+.dialogbody .metric meter::-webkit-meter-bar{background:#dce8f7}
+.guide{counter-reset:step}
+.guide h3{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:19px;margin-top:19px}
+.guide h3:first-child{border:0;padding:0}
+.guide h3:before{counter-increment:step;content:counter(step);background:#e9f2ff;color:#1968de;display:grid;place-items:center;flex:none;width:27px;height:27px;border-radius:8px;font-size:.89rem}
+.guide p{margin:9px 0}
+.modalActions{gap:10px;border-top:1px solid var(--line);justify-content:flex-end;padding-block:15px;background:#fbfcfe}
+.modalActions .secondary,.modalActions .primary{height:40px}
+.modalActions .pinSave{margin-right:auto}
+.pinSave[aria-pressed=true]{background:#e8f1ff;color:var(--purple);border-color:#d4e7ff}
+.modalActions .primary.danger{background:#c83548}
+.modalActions .primary.danger:hover{background:#ab2236}
+@media(max-width:540px){
+ dialog[open]{width:calc(100vw - 20px);max-height:calc(100dvh - 28px);border-radius:14px}
+ .modalHead{padding:14px;gap:10px}.modalIcon{height:36px;width:36px;border-radius:10px}
+ .modalTitle h2{font-size:1.05rem}.modalTitle small{font-size:.82rem}
+ .modalActions{padding:12px;gap:7px}.dialogbody{padding:17px}
+ .modalActions .secondary,.modalActions .primary{font-size:.85rem;padding:0 10px;gap:5px}
+ .modalActions .pinSave span{display:none}
+ .startTitle{align-items:flex-start;gap:10px}.startTitle p{font-size:.9rem}
+ .recentTitle{display:flex}.recentTitle .secondary{margin:0}
+}
+@media(max-width:382px){.modalActions :is(a,button):not(.pinSave) svg{display:none}.modalActions .secondary,.modalActions .primary{padding-inline:7px;font-size:.8rem}}
+@media(max-height:460px){dialog[open]{max-height:96dvh}.modalHead,.modalActions{padding-block:8px}.modalTitle small{display:none}.modalIcon{width:32px;height:32px}}
