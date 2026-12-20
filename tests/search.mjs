@@ -183,3 +183,21 @@ test('server rejects literal addresses and non-web URLs before fetching',async()
   await assert.rejects(publicPage(url,AbortSignal.timeout(1000)),/public website/)
  }
 })
+
+import {recent,archiveMatches} from '../lib/dashboard.ts'
+test('dashboard keeps the latest version per request and excludes samples and closed bids',()=>{
+ const now=Date.now(),a={id:'a',date:now-day},updated={...a,name:'Updated'}
+ assert.deepEqual(archiveMatches([a],[updated,{id:'b',date:now,example:true},{id:'c',date:now,expires:now}],now),[updated])
+})
+test('dashboard uses rolling date limits and caps storage at the 300 newest matches',()=>{
+ const now=Date.now()
+ const rows=Array.from({length:310},(_,i)=>({id:'r'+i,date:now-i*1000})).reverse()
+ const saved=archiveMatches([],rows,now)
+ assert.equal(saved.length,300)
+ assert.equal(saved[0].id,'r0')
+ assert.equal(saved.at(-1).id,'r299')
+ for(const days of [7,14,30]){
+  const edge=now-days*day
+  assert.deepEqual(recent([{date:edge},{date:edge+1},{date:now+1}],now,days),[{date:edge+1}])
+ }
+})

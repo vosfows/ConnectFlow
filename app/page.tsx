@@ -2,14 +2,17 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react'
 import {Search,Bookmark,History,ChartNoAxesColumn,CircleHelp,Link2,Layers,CalendarDays,ChevronDown,Download,Mail,X,Check,Copy,RefreshCw,SlidersHorizontal,LoaderCircle,Trash2,Compass,Globe,MapPin,Info,Package,Inbox,PenLine} from 'lucide-react'
 import {type Lead,type Report,day,publicUrl,sources,excerpt,filterLeads,originalRequest} from '../lib/discovery'
-import {samples} from '../lib/examples'
+import {archiveMatches,recent} from '../lib/dashboard'
+import {Overview,Tooltips,Hint} from './overview'
+import {LayoutDashboard,PanelLeft,Plus,Settings2,Menu,UsersRound,Database,ChevronRight,LifeBuoy} from 'lucide-react'
+import {previewRows} from '../lib/examples'
 import {Avatar,Platform} from './marks'
 import {socialSearch} from '../lib/public-search'
 import {rate} from '../lib/scoring'
 import Businesses from './businesses'
 import {findContacts} from '../lib/business-search'
 type Options={area:string,category:string,key:string,googleKey:string}
-const tabs=['Discover','Saved','History'] as const
+const tabs=['Dashboard','Discover','Matches','Saved','History'] as const
 type Tab=typeof tabs[number]
 type Run=Pick<Report,'product'|'topic'|'at'>&{count:number,area?:string,category?:string}
 const dateLabel=(t:number)=>new Date(t).toLocaleString('en-US',{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
@@ -69,7 +72,7 @@ function PostLink({lead,preview}:{lead:Lead,preview?:()=>void}){
  if(lead.example&&preview)return <button type="button" className="postLink" onClick={preview}>Preview sample</button>
  if(!source)return <span className="noSource">No source link</span>
  const title=source.label+' on '+lead.platform+' (opens in a new tab)'
- return <a className="postLink" href={source.href} target="_blank" rel="noopener noreferrer" title={title}
+ return <a className="postLink" href={source.href} target="_blank" rel="noopener noreferrer" data-tip={title}
   aria-label={source.label+' on '+lead.platform+' — '+lead.need.slice(0,92)+' (opens in a new tab)'}>
   <Link2 size={15} aria-hidden="true"/>{source.label}
  </a>
@@ -89,8 +92,10 @@ function Contact({l,close,save,saved}:{l:Lead,close:()=>void,save:()=>void,saved
  <button className="secondary" onClick={save}><Bookmark size={16} fill={saved?'currentColor':'none'}/>{saved?'Remove from saved':'Save client'}</button></div></Modal>
 }
 export default function App(){
- const [tab,setTab]=useState<Tab>('Discover'),[url,setUrl]=useState(''),[term,setTerm]=useState(''),[edit,setEdit]=useState(false),[busy,setBusy]=useState(false)
+ const [tab,setTab]=useState<Tab>('Dashboard'),[url,setUrl]=useState(''),[term,setTerm]=useState(''),[edit,setEdit]=useState(false),[busy,setBusy]=useState(false)
  const [settings,setSettings]=useState(false),[options,setOptions]=useState<Options>({area:'Philippines',category:'',key:'',googleKey:''})
+ const [started,setStarted]=useState(false)
+ const [range,setRange]=useState(14),[archive,setArchive]=useState<Lead[]>([]),[compact,setCompact]=useState(false),[drawer,setDrawer]=useState(false)
  const [sort,setSort]=useState('Top score')
  const [includeRelated,setRelated]=useState(true)
  const [report,setReport]=useState<Report|null>(null),[now,setNow]=useState(0),[error,setError]=useState(''),[help,setHelp]=useState(false),[contact,setContact]=useState<Lead|null>(null)
@@ -98,13 +103,13 @@ export default function App(){
  const input=useRef<HTMLInputElement>(null),kw=useRef<HTMLInputElement>(null)
  useEffect(()=>{
    setNow(Date.now())
-   try{setSaved(JSON.parse(localStorage.getItem('yfm.saved')||'[]'));setPast(JSON.parse(localStorage.getItem('yfm.history')||'[]'))}catch{setWarning('Browser storage unavailable. Changes may be lost on reload.')}
+   try{const cached=localStorage.getItem('cf.matches');setStarted(cached!==null);setArchive(JSON.parse(cached||'[]'));setSaved(JSON.parse(localStorage.getItem('yfm.saved')||'[]'));setPast(JSON.parse(localStorage.getItem('yfm.history')||'[]'))}catch{setWarning('Browser storage unavailable. Changes may be lost on reload.')}
    const timer=setInterval(()=>setNow(Date.now()),60000)
    return ()=>clearInterval(timer)
  },[])
  function store(key:string,value:unknown){try{localStorage.setItem('yfm.'+key,JSON.stringify(value))}catch{setWarning('Could not save changes to this browser.')}}
  function change(t:Tab){
-  setTab(t);setSort("Top score");setRelated(true);setPlatform('All platforms');setDate(t==='Saved'?'All dates':'Last 30 days');setLimit(8);setError('')
+  setDrawer(false);window.scrollTo(0,0);setTab(t);setSort("Top score");setRelated(true);setPlatform('All platforms');setDate(t==='Saved'?'All dates':'Last 30 days');setLimit(8);setError('')
  }
  function toggle(l:Lead){
   const next=saved.some(x=>x.id===l.id)?saved.filter(x=>x.id!==l.id):[l,...saved]
@@ -137,66 +142,106 @@ export default function App(){
     })
     result.leads=filterLeads(result.leads,result.at)
    }
+   const all=archiveMatches(archive,result.leads,result.at)
+   setStarted(true);setArchive(all)
+   try{localStorage.setItem('cf.matches',JSON.stringify(all))}catch{setWarning('Could not store matches in this browser.')}
    loadBusinesses(result,config.googleKey);setNow(Date.now());setEdit(false)
    const next=[{product,area:config.area,category:config.category,topic:result.topic,at:result.at,count:result.leads.length},...past.filter(h=>h.product!==product||h.topic!==result.topic)].slice(0,25)
    setPast(next);store('history',next)
   }catch{setError('The search could not complete. Check your connection and try again.')}finally{setBusy(false)}
  }
- const discover=tab==='Discover',demo=discover&&!report&&!busy
- const leads=discover?report?.leads??samples(now):saved
- const days=date==='Last 24 hours'?1:date==='Last 7 days'?7:date==='All dates'?Infinity:30
+ const dashboard=tab==='Dashboard',matches=tab==='Matches',discover=tab==='Discover'
+ useEffect(()=>{
+  if(!drawer)return
+  const close=()=>setDrawer(false)
+  const media=window.matchMedia('(min-width:1051px)')
+  media.addEventListener('change',close)
+  document.querySelector<HTMLButtonElement>('.brand .mobile')?.focus()
+  return ()=>media.removeEventListener('change',close)
+ },[drawer])
+ const sampleMode=!started&&!report&&!archive.length&&!saved.some(l=>!l.example)
+ const demo=discover?!report&&!busy:(dashboard||matches)&&sampleMode
+ const dataset=sampleMode?previewRows(now):Array.from(new Map([...saved.filter(l=>!l.example),...archive].map(l=>[l.id,l])).values())
+ const active=sampleMode?dataset.filter(l=>l.date>now-range*day):recent(dataset,now,range)
+ const leads=dashboard||matches?active:discover?report?.leads??(sampleMode?dataset:previewRows(now)):saved
+ const days=dashboard||matches?Infinity:date==='Last 24 hours'?1:date==='Last 7 days'?7:date==='All dates'?Infinity:30
+ function start(){
+  change('Discover')
+  if(!busy){setUrl('');setEdit(false);setTerm('');setReport(null)}
+  setTimeout(()=>input.current?.focus(),50)
+ }
+ function openMatches(source='All platforms'){change('Matches');setPlatform(source)}
+ const navNames=['Dashboard','Discover','All matches','Saved clients','Search history']
+ const current=navNames[tabs.indexOf(tab)]
  const scores=new Map(leads.map(l=>[l.id,rate(l,now).score]))
  const points=(l:Lead)=>scores.get(l.id)||0
  const filtered=leads.filter(l=>(!discover||includeRelated||!l.related)&&(platform==='All platforms'||l.platform===platform)&&l.date>=now-days*day&&(!discover||!l.expires||l.expires>now)).sort((a,b)=>(sort==="Top score"?points(b)-points(a):0)||b.date-a.date)
  const bookmarks=saved.map(x=>x.id)
  return <>
- <header><div className="container bar">
- <button className="logo" onClick={()=>{change('Discover');if(!busy){setUrl('');setTerm('');setEdit(false);setReport(null)}}}><img src="/favicon.svg" width="34" height="38" alt=""/>ConnectFlow</button>
- <nav>{tabs.map((t,i)=>{const Icon=[Compass,Bookmark,History][i];return <button key={t} aria-current={tab===t?'page':undefined} onClick={()=>change(t)}><Icon size={18}/>{t}{t==='Saved'&&saved.length>0&&<b>{saved.length}</b>}</button>})}</nav>
- <button className="help" onClick={()=>setHelp(true)} aria-label="How it works"><CircleHelp size={19}/><span>How it works</span></button>
- </div></header>
+ <Tooltips/>
+ <div className={'shell'+(compact?' compact':'')+(drawer?' drawer':'')} onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
+ {drawer&&<button className="shade" aria-label="Dismiss menu" onClick={()=>setDrawer(false)}/>}
+ <aside className="rail" aria-label="Workspace navigation">
+ <div className="brand"><button onClick={()=>change('Dashboard')} aria-label="ConnectFlow dashboard"><img src="/favicon.svg" width="33" height="33" alt=""/><span>ConnectFlow</span></button><button className="mobile icon" aria-label="Close menu" onClick={()=>setDrawer(false)}><X size={20}/></button></div>
+ <div className="railBody">
+ <div className="railLabel">Workspace</div>
+ {tabs.map((t,i)=>{const Icon=[LayoutDashboard,Compass,UsersRound,Bookmark,History][i];return <button className="navItem" key={t} aria-label={navNames[i]} data-tip={compact?navNames[i]:undefined} aria-current={tab===t?'page':undefined} onClick={()=>{if(t==='Matches')setRange(30);change(t)}}><Icon size={19}/><span>{navNames[i]}</span>{t==='Saved'&&saved.length>0&&<b>{saved.length}</b>}</button>})}
+ <div className="railLabel">Preferences</div>
+ <button className="navItem" aria-label="Search settings" data-tip={compact?'Search settings':undefined} onClick={()=>{setDrawer(false);setSettings(true)}}><Settings2 size={19}/><span>Search settings</span></button>
+ <button className="navItem" aria-label="How it works" data-tip={compact?'How it works':undefined} onClick={()=>{setDrawer(false);setHelp(true)}}><LifeBuoy size={19}/><span>How it works</span></button>
+ </div>
+ <button className="localCard" onClick={()=>{setDrawer(false);setHelp(true)}} data-tip="Saved clients, recent matches and history stay in this browser." aria-label="Browser storage information"><Database size={19}/><span>Local workspace<small>Stored in this browser</small></span></button>
+ </aside>
+ <div className="workspace" inert={drawer}>
+ <header className="topbar"><div className="crumb"><button className="desktop icon" aria-label="Toggle sidebar" data-tip={compact?'Expand sidebar':'Collapse sidebar'} onClick={()=>setCompact(!compact)}><PanelLeft size={19}/></button><button aria-label="Open menu" className="mobile icon" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Menu size={21}/></button><span>Workspace</span><ChevronRight size={15}/><b>{current}</b></div>
+ <div className="topactions"><button className="icon" data-tip="How ConnectFlow works" aria-label="Help" onClick={()=>setHelp(true)}><CircleHelp size={20}/></button><button className="icon" data-tip="Search area and connections" aria-label="Configure search" onClick={()=>setSettings(true)}><Settings2 size={20}/></button>
+ <i/><button className="primary" onClick={start}><Plus size={18}/>New search</button></div></header>
  <main className="container">
+ {dashboard&&<Overview rows={active} now={now} demo={demo} range={range} setRange={setRange} filter={openMatches} search={start}/>}
  {warning&&<p role="status">{warning}</p>}
  {discover&&<>
  <section className="hero">
- <h1>Find your next client<span>.</span></h1>
+ <h1>Discover clients</h1>
  <p>Paste your product URL to find people actively looking for what you offer.</p>
  <form onSubmit={e=>{e.preventDefault();search()}}>
  <div className="urlbox"><Link2 size={22}/><input ref={input} value={url} onChange={e=>{setUrl(e.target.value);setError('');if(!edit)setTerm('')}} disabled={busy} aria-label="Product URL" inputMode="url" placeholder="Paste your product URL here" maxLength={1500}/><button className="primary" disabled={busy}>{busy?<LoaderCircle className="spin"/>:<Search size={19}/>}{busy?'Searching…':'Find clients'}</button></div>
- <div className="extras"><button type="button" disabled={busy} onClick={()=>{setUrl('https://www.zoho.com/inventory/');setTerm('');setEdit(false);setError('');input.current?.focus()}}><Package size={16}/>Try inventory example</button><i/><button type="button" disabled={busy} onClick={()=>{if(edit)setTerm('');setEdit(!edit);setTimeout(()=>kw.current?.focus(),10)}}><SlidersHorizontal size={15}/>{edit?'Use automatic keywords':'Edit keywords'}</button><i/><button type="button" disabled={busy} onClick={()=>setSettings(true)}><MapPin size={16}/>{options.googleKey?'Google connected':'Search settings'}</button></div>
+ <div className="extras"><button type="button" disabled={busy} onClick={()=>{setUrl('https://www.zoho.com/inventory/');setTerm('');setEdit(false);setError('');input.current?.focus()}}><Package size={16}/>Try inventory example</button><i/><button type="button" data-tip="Override keywords detected from your product page" disabled={busy} onClick={()=>{if(edit)setTerm('');setEdit(!edit);setTimeout(()=>kw.current?.focus(),10)}}><SlidersHorizontal size={15}/>{edit?'Use automatic keywords':'Edit keywords'}</button><i/><button type="button" disabled={busy} onClick={()=>setSettings(true)}><MapPin size={16}/>{options.googleKey?'Google connected':'Search settings'}</button></div>
  {edit&&<input className="keywords" ref={kw} aria-label="Product keywords" maxLength={60} value={term} placeholder="Product keywords, e.g. inventory management" onChange={e=>setTerm(e.target.value)}/>}
  {error&&<div className="error" role="alert">{error}</div>}
  </form></section>
  </>}
- {tab==='History'?<><div className="sectionhead"><h1>Search history</h1>{past.length>0&&<button className="secondary" onClick={()=>{store('history',[]);setPast([])}}><Trash2 size={16}/>Clear history</button>}</div>
+ {tab==='History'?<><div className="sectionhead"><h1>Search history</h1>{past.length>0&&<button className="secondary" disabled={busy} onClick={()=>{if(window.confirm('Clear search history and recent matches? Saved clients will stay.')){store('history',[]);setPast([]);setStarted(false);setArchive([]);setReport(null);try{localStorage.removeItem('cf.matches')}catch{setWarning('Browser storage unavailable.')}}}}><Trash2 size={16}/>Clear history</button>}</div>
  <div className="box">{past.length?past.map(h=><div className="history" key={h.at}><div><strong>{h.topic}</strong><small>{h.product}</small></div><div>{h.count} matches<small>{dateLabel(h.at)}</small></div><button className="secondary" disabled={busy} onClick={()=>search(h.product,h.topic,{...options,area:h.area||options.area,category:h.category||options.category})}><RefreshCw size={16}/>Search again</button></div>):<div className="empty"><History/><h3>No searches yet</h3><p>Your last 25 searches will appear in this browser.</p><button className="secondary" onClick={()=>change('Discover')}>Discover clients</button></div>}</div></>:busy&&discover?<div className="empty" role="status"><LoaderCircle className="spin"/><h3>Finding recent requests…</h3><p>Checking public sources and filtering out older or closed requests.</p></div>:<>
- <div className="sectionhead"><div className="heading"><h2>{discover?'Client matches':'Saved clients'}</h2>{demo?<span className="tag">Sample data</span>:<span className="tag">{filtered.length}</span>}</div>
- <div className="controls">
+ <div className={dashboard?'panel topTable':'tablewrap'}>
+ <div className="sectionhead"><div className="heading"><h2>{dashboard?'Top matches':matches?'All matches':discover?'Client matches':'Saved clients'}</h2>{dashboard?<Hint text="The five highest AI scores in the selected period. Select a client to review the request."/>:demo?<span className="tag">Sample data</span>:<span className="tag">{filtered.length}</span>}</div>
+ {dashboard?<button className="secondary seeAll" onClick={()=>openMatches()}>View all</button>:<div className="controls">
  <Filter icon={<ChartNoAxesColumn size={16}/>} options={["Top score","Newest"]} value={sort} set={setSort} label="Sort matches"/>
  <Filter icon={<Layers size={16}/>} options={['All platforms',...new Set(leads.map(l=>l.platform))]} value={platform} set={setPlatform} label="Platform"/>
- <Filter icon={<CalendarDays size={16}/>} options={[...(!discover?['All dates']:[]),'Last 24 hours','Last 7 days','Last 30 days']} value={date} set={setDate} label="When posted"/>
- <button className="secondary export" disabled={!filtered.length} onClick={()=>exportMatches(filtered)} aria-label="Export CSV" title="Export CSV"><Download size={17}/><span>Export</span></button>
- </div></div>
- {discover&&report&&<div className="report"><div className="wrap"><button className="topic" title={report.reason} onClick={()=>{setUrl(report.product);setTerm(report.topic);setEdit(true);setTimeout(()=>kw.current?.focus(),10)}}><PenLine size={15}/>{report.topic}</button><button className="text" onClick={()=>search(report.product,report.topic)}><RefreshCw size={15}/>Refresh</button>{report.leads.some(l=>l.related)&&<label className="related"><input type="checkbox" checked={includeRelated} onChange={e=>setRelated(e.target.checked)}/>Include related projects</label>}</div>
+ {matches?<Filter icon={<CalendarDays size={16}/>} options={[7,14,30].map(n=>'Last '+n+' days')} value={'Last '+range+' days'} set={v=>{setRange(+v.split(' ')[1]);setPlatform('All platforms');setLimit(8)}} label="When posted"/>:<Filter icon={<CalendarDays size={16}/>} options={[...(!discover?['All dates']:[]),'Last 24 hours','Last 7 days','Last 30 days']} value={date} set={setDate} label="When posted"/>}
+ <button className="secondary export" disabled={!filtered.length} onClick={()=>exportMatches(filtered)} aria-label="Export CSV" data-tip="Download filtered matches as CSV"><Download size={17}/><span>Export</span></button>
+ </div>}</div>
+ {discover&&report&&<div className="report"><div className="wrap"><button className="topic" data-tip={report.reason} onClick={()=>{setUrl(report.product);setTerm(report.topic);setEdit(true);setTimeout(()=>kw.current?.focus(),10)}}><PenLine size={15}/>{report.topic}</button><button className="text" onClick={()=>search(report.product,report.topic)}><RefreshCw size={15}/>Refresh</button>{report.leads.some(l=>l.related)&&<label className="related"><input type="checkbox" checked={includeRelated} onChange={e=>setRelated(e.target.checked)}/>Include related projects</label>}</div>
  <Coverage r={report} settings={()=>setSettings(true)}/>{report.failed.length>0&&<small role="status">Unavailable this time — {report.failed.join(', ')}. {report.failed.some(n=>['LinkedIn','Facebook','Reddit'].includes(n))&&<button className="text" onClick={()=>setSettings(true)}>{report.provider==='Exa'?'Connect Serper':'Check connection'}</button>}</small>}<a className="mapJump" href="#businesses"><MapPin size={15}/>Business contacts · {report.mapQuery} {report.businesses?'('+report.businesses.businesses.length+')':'· Checking…'}</a></div>}
  {tab==='Saved'&&!!saved.length&&<p className="savednote">Saved in this browser. Check each original request before contacting the author.</p>}
+ {matches&&!demo&&<p className="savednote">Up to 300 recent matches from this browser, plus saved requests still in the selected period.</p>}
  <div className="box">
  {filtered.length?<><div className="row headings"><span>{demo?"Client":"Client or project"}</span><span>What they need</span><span>Platform</span><span>AI score</span><span>Posted</span><span>Contact</span><span/></div>
- {filtered.slice(0,limit).map(l=><article className="row" key={l.id}>
- <button className="client" title={l.need} onClick={()=>setContact(l)}><Avatar {...l} name={l.name==="Project owner"?l.need:l.name}/><span><strong>{l.name==="Project owner"?l.need:l.name}</strong><small>{l.related?"Related · ":""}{l.example&&!discover?'Sample • ':''}{l.location}</small></span></button>
+ {filtered.slice(0,dashboard?5:limit).map(l=><article className="row" key={l.id}>
+ <button className="client" data-tip="Review request and contact options" onClick={()=>setContact(l)}><Avatar {...l} name={l.name==="Project owner"?l.need:l.name}/><span><strong>{l.name==="Project owner"?l.need:l.name}</strong><small>{l.related?"Related · ":""}{l.example&&tab==='Saved'?'Sample • ':''}{l.location}</small></span></button>
  <button className="need" onClick={()=>setContact(l)}><span>{excerpt(l)}</span></button>
  <div className="postSource"><Platform name={l.platform}/><PostLink lead={l} preview={()=>setContact(l)}/></div>
- <button className={'score '+(points(l)>=75?'high':points(l)<50?'low':'')} aria-label={'Explain AI match score '+points(l)+' out of 100'} title="View score breakdown" onClick={()=>setContact(l)}><ChartNoAxesColumn size={16}/>{points(l)}</button>
- <span className="age"  title={now?dateLabel(l.date):undefined}>{l.date>=now-7*day&&(!l.expires||l.expires>now)&&<i/>}{age(l.date,now)}</span>
- <button className="view" aria-label={"View contact for "+(l.name==="Project owner"?l.need:l.name)} onClick={()=>setContact(l)}><Mail size={16}/>View contact</button>
- <button className={'icon star '+(bookmarks.includes(l.id)?'active':'')} onClick={()=>toggle(l)} aria-label={(bookmarks.includes(l.id)?'Unsave ':'Save ')+(l.name==='Project owner'?l.need:l.name)} aria-pressed={bookmarks.includes(l.id)}><Bookmark size={20} fill={bookmarks.includes(l.id)?'currentColor':'none'}/></button>
+ <button className={'score '+(points(l)>=75?'high':points(l)<50?'low':'')} aria-label={'Explain AI match score '+points(l)+' out of 100'} data-tip="See how this AI score was calculated" onClick={()=>setContact(l)}><ChartNoAxesColumn size={16}/>{points(l)}</button>
+ <span className="age"  data-tip={now?dateLabel(l.date):undefined}>{l.date>=now-7*day&&(!l.expires||l.expires>now)&&<i/>}{age(l.date,now)}</span>
+ <button className="view" data-tip="Review contact options and draft a reply" aria-label={"View contact for "+(l.name==="Project owner"?l.need:l.name)} onClick={()=>setContact(l)}><Mail size={16}/>View contact</button>
+ <button data-tip={bookmarks.includes(l.id)?'Remove from saved':'Save client'} className={'icon star '+(bookmarks.includes(l.id)?'active':'')} onClick={()=>toggle(l)} aria-label={(bookmarks.includes(l.id)?'Unsave ':'Save ')+(l.name==='Project owner'?l.need:l.name)} aria-pressed={bookmarks.includes(l.id)}><Bookmark size={20} fill={bookmarks.includes(l.id)?'currentColor':'none'}/></button>
  </article>)}
- {filtered.length>limit&&<button className="load" onClick={()=>setLimit(limit+8)}>Show more matches <ChevronDown size={16}/></button>}</>:<div className="empty"><Inbox/><h3>{!discover&&!saved.length?'No saved clients yet':discover&&report?.failed.length===sources.length?'Sources unavailable':!leads.length?'No recent matches':'No matches with these filters'}</h3>
- {!discover&&!saved.length?<><p>Bookmark a client to keep their request and contact link here.</p><button className="secondary" onClick={()=>change('Discover')}>Discover clients</button></>:leads.length?<button className="secondary" onClick={()=>change(tab)}>Reset filters</button>:<><p>Try broader keywords or check the source status above.</p><button className="secondary" onClick={()=>{setUrl(report?.product||'');setTerm(report?.topic||'');setEdit(true);setTimeout(()=>kw.current?.focus(),10)}}>Edit keywords</button></>}</div>}
+ {!dashboard&&filtered.length>limit&&<button className="load" onClick={()=>setLimit(limit+8)}>Show more matches <ChevronDown size={16}/></button>}</>:<div className="empty"><Inbox/><h3>{tab==='Saved'&&!saved.length?'No saved clients yet':discover&&report?.failed.length===sources.length?'Sources unavailable':!leads.length?'No recent matches':'No matches with these filters'}</h3>
+ {tab==='Saved'&&!saved.length?<><p>Bookmark a client to keep their request and contact link here.</p><button className="secondary" onClick={()=>change('Discover')}>Discover clients</button></>:dashboard||matches?<button className="secondary" onClick={start}>Find clients</button>:leads.length?<button className="secondary" onClick={()=>change(tab)}>Reset filters</button>:<><p>Try broader keywords or check the source status above.</p><button className="secondary" onClick={()=>{setUrl(report?.product||'');setTerm(report?.topic||'');setEdit(true);setTimeout(()=>kw.current?.focus(),10)}}>Edit keywords</button></>}</div>}
+ </div>
  </div>
  {discover&&(report?<Businesses report={report} settings={()=>setSettings(true)} retry={()=>loadBusinesses(report,options.googleKey)}/>:<p className="foot"><Info size={15}/>These fictional matches illustrate an inventory search. Enter a URL to search live sources.</p>)}
  </>}
- </main>
+ </main></div></div>
  {settings&&<Connections close={()=>setSettings(false)} options={options} apply={setOptions}/>}
  {contact&&<Contact l={contact} saved={bookmarks.includes(contact.id)} save={()=>toggle(contact)} close={()=>setContact(null)}/>}
  {help&&<Modal close={()=>setHelp(false)}><h2 id="dialog-label">How it works</h2>
@@ -206,6 +251,6 @@ export default function App(){
  <h3>Find business contacts</h3><p>Use Search settings to change the default Philippines region. Contact lookup runs separately from scored leads. Exa finds public websites for the same search as the map. Listings and sites may differ. The app looks for published emails and phone numbers on those sites. An optional Google Places key retrieves actual Maps listings instead. A missing contact stays blank.</p>
  <h3>Understand the AI score</h3><p>Click a score for the breakdown. A local logistic regression model trained on 110 illustrative English requests and counterexamples estimates buying intent (40 points). An open project is an additional signal. Keyword relevance (35), recency (15) and urgency (10) complete the score. These rankings are estimates, especially for brief posts and other languages.</p>
  <h3>Reach out on the original platform</h3><p>In Discover or Saved, select View post under the platform name to open the original request in a new tab. Projects, comments and questions have their own links. Some platforms require sign-in. View contact lets you review the request and personalize a draft before replying. No private emails are inferred and nothing is sent for you.</p>
- <h3>Keep your shortlist</h3><p>Bookmarks and history stay in this browser. Export a CSV to keep a separate copy.</p></Modal>}
+ <h3>Keep your shortlist</h3><p>Bookmarks, up to 300 recent matches and the last 25 searches stay in this browser. Clearing search history also clears recent matches. The dashboard shows fictional samples before your first search. Export a CSV to keep a separate copy.</p></Modal>}
  </>
 }
